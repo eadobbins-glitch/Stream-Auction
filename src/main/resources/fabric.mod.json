@@ -1,10 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "auctionmod",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Stream Auction",
   "description": "Run viewer auctions on stream.",
   "environment": "client",
   "entrypoints": { "client": ["com.example.auctionmod.AuctionModClient"] },
+  "mixins": ["auctionmod.mixins.json"],
   "depends": { "fabricloader": ">=0.20.1", "minecraft": "26.3.*", "java": ">=25", "fabric-api": "*" }
 }

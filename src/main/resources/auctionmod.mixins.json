@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.example.auctionmod.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["BlockDisplayInvoker", "ItemDisplayInvoker", "DisplayInvoker"],
+  "injectors": { "defaultRequire": 1 }
+}
