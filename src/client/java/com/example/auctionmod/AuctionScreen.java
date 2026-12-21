@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Panel: start an auction and add time to it. Open with /auction panel or the keybind. */
+/** Panel: start an auction, add time, move the bid box, place the stool. Open with /auction panel or J. */
 public final class AuctionScreen extends Screen {
     private EditBox itemBox, secBox, minBox, addBox;
 
@@ -17,8 +17,7 @@ public final class AuctionScreen extends Screen {
         int cx = this.width / 2, y = this.height / 2 - 70;
 
         itemBox = new EditBox(this.font, cx - 100, y, 200, 18, Component.literal("Item"));
-        itemBox.setValue(Auction.item);
-        itemBox.setHint(Component.literal("Item name"));
+        itemBox.setHint(Component.literal("Item name (blank = item in your hand)"));
         addRenderableWidget(itemBox);
 
         secBox = new EditBox(this.font, cx - 100, y + 24, 95, 18, Component.literal("Seconds"));
@@ -29,10 +28,9 @@ public final class AuctionScreen extends Screen {
         minBox.setValue(Auction.minBid > 0 ? String.valueOf((long) Auction.minBid) : "1000");
         addRenderableWidget(minBox);
 
-        addRenderableWidget(Button.builder(Component.literal("Start auction"), b -> {
-            Auction.start(itemBox.getValue().isBlank() ? "Item" : itemBox.getValue(),
-                    parseInt(secBox.getValue(), 120), parseDouble(minBox.getValue(), 0));
-        }).bounds(cx - 100, y + 48, 95, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Start auction"), b ->
+                Auction.startFromPlayer(itemBox.getValue(), parseInt(secBox.getValue(), 120), parseDouble(minBox.getValue(), 0))
+        ).bounds(cx - 100, y + 48, 95, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("End auction"), b -> Auction.end())
                 .bounds(cx + 5, y + 48, 95, 20).build());
@@ -51,6 +49,14 @@ public final class AuctionScreen extends Screen {
         addRenderableWidget(addBox);
         addRenderableWidget(Button.builder(Component.literal("Add custom time"), b ->
                 Auction.addTime(parseInt(addBox.getValue(), 0))).bounds(cx + 5, ay + 25, 95, 20).build());
+
+        // ---- Extras ----
+        addRenderableWidget(Button.builder(Component.literal("Move bid box"), b ->
+                this.minecraft.gui.setScreen(new HudMoveScreen())).bounds(cx - 100, ay + 52, 95, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Place stool"), b -> {
+            var mc = this.minecraft;
+            Stool.place(mc, mc.player != null ? mc.player.getMainHandItem() : net.minecraft.world.item.ItemStack.EMPTY);
+        }).bounds(cx + 5, ay + 52, 95, 20).build());
     }
 
     @Override

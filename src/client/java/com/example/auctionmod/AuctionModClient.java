@@ -12,15 +12,19 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
 public class AuctionModClient implements ClientModInitializer {
-    private static boolean openPanel;
+    private static boolean openPanel, openMove;
     private static KeyMapping panelKey;
 
     @Override
     public void onInitializeClient() {
+        AuctionConfig.load();
+
         panelKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.auctionmod.panel", 74 /* J */,
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath("auctionmod", "main"))));
 
@@ -32,20 +36,28 @@ public class AuctionModClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Auction.tick();
+            Stool.tick(mc);
             if (panelKey.consumeClick()) openPanel = true;
-            if (openPanel && mc.gui.screen() == null) { openPanel = false; mc.gui.setScreen(new AuctionScreen()); }
+            if (mc.gui.screen() == null) {
+                if (openPanel) { openPanel = false; mc.gui.setScreen(new AuctionScreen()); }
+                else if (openMove) { openMove = false; mc.gui.setScreen(new HudMoveScreen()); }
+            }
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(
             ClientCommands.literal("auction")
                 .then(ClientCommands.literal("panel").executes(c -> { openPanel = true; return 1; }))
+                .then(ClientCommands.literal("move").executes(c -> { openMove = true; return 1; }))
                 .then(ClientCommands.literal("start")
                     .then(ClientCommands.argument("seconds", IntegerArgumentType.integer(1))
                     .then(ClientCommands.argument("min", DoubleArgumentType.doubleArg(0))
+                        .executes(c -> {
+                            Auction.startFromPlayer("", IntegerArgumentType.getInteger(c, "seconds"),
+                                    DoubleArgumentType.getDouble(c, "min"));
+                            return 1; })
                     .then(ClientCommands.argument("item", StringArgumentType.greedyString()).executes(c -> {
-                        Auction.start(StringArgumentType.getString(c, "item"),
+                        Auction.startFromPlayer(StringArgumentType.getString(c, "item"),
                                 IntegerArgumentType.getInteger(c, "seconds"), DoubleArgumentType.getDouble(c, "min"));
-                        c.getSource().sendFeedback(Component.literal("Auction started."));
                         return 1; })))))
                 .then(ClientCommands.literal("addtime")
                     .then(ClientCommands.argument("seconds", IntegerArgumentType.integer()).executes(c -> {
@@ -53,13 +65,14 @@ public class AuctionModClient implements ClientModInitializer {
                         c.getSource().sendFeedback(Component.literal("Time left: " + Auction.clock(Auction.secondsLeft())));
                         return 1; })))
                 .then(ClientCommands.literal("end").executes(c -> { Auction.end(); return 1; }))
-                .then(ClientCommands.literal("hud").executes(c -> { Auction.hudVisible = !Auction.hudVisible; return 1; }))
-                .then(ClientCommands.literal("pos")
-                    .then(ClientCommands.argument("x", IntegerArgumentType.integer(0))
-                    .then(ClientCommands.argument("y", IntegerArgumentType.integer(0)).executes(c -> {
-                        Auction.hudX = IntegerArgumentType.getInteger(c, "x");
-                        Auction.hudY = IntegerArgumentType.getInteger(c, "y");
-                        return 1; }))))
+                .then(ClientCommands.literal("hud").executes(c -> {
+                    Auction.hudVisible = !Auction.hudVisible; AuctionConfig.save(); return 1; }))
+                .then(ClientCommands.literal("stool")
+                    .executes(c -> {
+                        Minecraft mc = Minecraft.getInstance();
+                        Stool.place(mc, mc.player != null ? mc.player.getMainHandItem() : ItemStack.EMPTY);
+                        return 1; })
+                    .then(ClientCommands.literal("off").executes(c -> { Stool.remove(); return 1; })))
         ));
     }
 }

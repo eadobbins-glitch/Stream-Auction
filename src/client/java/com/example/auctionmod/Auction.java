@@ -1,20 +1,30 @@
 package com.example.auctionmod;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.ItemStack;
+
 import java.util.*;
 import java.util.regex.*;
 
-/** All auction state. Viewers pay YOU; each payment counts toward their bid total. */
+/** All auction state. Viewers pay YOU; each payment adds to their bid total. */
 public final class Auction {
-    // Change this if DonutSMP's payment message looks different.
-    // Group 1 = payer name, group 2 = amount, group 3 = optional K/M/B suffix.
-    public static Pattern PAYMENT = Pattern.compile("(\\w{3,16}) paid you \\$([\\d,.]+)\\s*([KkMmBb]?)");
+    // The same payment messages the DonutSMP utility mod understands. First match wins.
+    private static final String AMT = "(?<amount>[0-9][0-9.,]*[kmb]?)";
+    private static final String PLR = "(?<player>\\.?[a-zA-Z0-9_]{2,16})";
+    public static final List<Pattern> PAYMENT = List.of(
+        Pattern.compile("(?i)you\\s+have\\s+received\\s+\\S*?\\s*" + AMT + "\\s+from\\s+" + PLR),
+        Pattern.compile("(?i)you\\s+received\\s+\\S*?\\s*" + AMT + "\\s+from\\s+" + PLR),
+        Pattern.compile("(?i)" + PLR + "\\s+has\\s+paid\\s+you\\s+\\S*?\\s*" + AMT),
+        Pattern.compile("(?i)" + PLR + "\\s+paid\\s+you\\s+\\S*?\\s*" + AMT)
+    );
 
     public static boolean active, ended;
     public static String item = "";
     public static long endMillis;
     public static double minBid;
     public static final Map<String, Double> totals = new HashMap<>();
-    public static String lastEvent = "";
+    public static String lastPayer = "";
+    public static double lastAmount;
 
     // HUD position / visibility
     public static int hudX = 6, hudY = 6;
@@ -22,20 +32,30 @@ public final class Auction {
 
     public static void start(String name, int seconds, double min) {
         totals.clear();
+        lastPayer = ""; lastAmount = 0;
         item = name; minBid = min; active = true; ended = false;
         endMillis = System.currentTimeMillis() + seconds * 1000L;
-        lastEvent = "Auction started";
+    }
+
+    /** Starts an auction and puts a stool in front of you holding the item in your hand. */
+    public static void startFromPlayer(String nameOrBlank, int seconds, double min) {
+        Minecraft mc = Minecraft.getInstance();
+        ItemStack hand = mc.player != null ? mc.player.getMainHandItem() : ItemStack.EMPTY;
+        String name = (nameOrBlank == null || nameOrBlank.isBlank())
+                ? (hand.isEmpty() ? "Item" : hand.getHoverName().getString())
+                : nameOrBlank;
+        start(name, seconds, min);
+        Stool.place(mc, hand);
     }
 
     /** Adds (or with a negative number, removes) seconds from the running auction. */
     public static void addTime(int seconds) {
         if (!active) return;
         endMillis += seconds * 1000L;
-        lastEvent = (seconds >= 0 ? "+" : "") + seconds + "s";
         tick();
     }
 
-    public static void end() { if (active) { active = false; ended = true; lastEvent = "Auction ended"; } }
+    public static void end() { if (active) { active = false; ended = true; } }
 
     public static void tick() {
         if (active && System.currentTimeMillis() >= endMillis) end();
@@ -46,18 +66,28 @@ public final class Auction {
     }
 
     public static void onChat(String text) {
-        if (!active) return;
-        Matcher m = PAYMENT.matcher(text);
-        if (!m.find()) return;
-        double amount;
-        try { amount = Double.parseDouble(m.group(2).replace(",", "")); } catch (NumberFormatException e) { return; }
-        switch (m.group(3).toLowerCase()) {
-            case "k" -> amount *= 1_000;
-            case "m" -> amount *= 1_000_000;
-            case "b" -> amount *= 1_000_000_000;
-            default -> {}
+        if (!active || text == null) return;
+        for (Pattern p : PAYMENT) {
+            Matcher m = p.matcher(text);
+            if (!m.find()) continue;
+            Double amount = parseAmount(m.group("amount"));
+            if (amount == null) return;
+            String player = m.group("player");
+            totals.merge(player, amount, Double::sum);
+            lastPayer = player;
+            lastAmount = amount;
+            return;
         }
-        totals.merge(m.group(1), amount, Double::sum);
+    }
+
+    private static Double parseAmount(String raw) {
+        String s = raw.toLowerCase().replace(",", "");
+        double mult = 1;
+        if (s.endsWith("k")) { mult = 1e3; s = s.substring(0, s.length() - 1); }
+        else if (s.endsWith("m")) { mult = 1e6; s = s.substring(0, s.length() - 1); }
+        else if (s.endsWith("b")) { mult = 1e9; s = s.substring(0, s.length() - 1); }
+        while (s.endsWith(".")) s = s.substring(0, s.length() - 1);
+        try { return Double.parseDouble(s) * mult; } catch (NumberFormatException e) { return null; }
     }
 
     /** Only players whose total reaches the minimum appear on the leaderboard. */
