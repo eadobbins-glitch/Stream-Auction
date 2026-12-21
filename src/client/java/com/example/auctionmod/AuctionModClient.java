@@ -33,7 +33,8 @@ public class AuctionModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Auction.tick();
             if (panelKey.consumeClick()) openPanel = true;
-           if (openPanel && mc.gui.screen() == null) { openPanel = false; mc.gui.setScreen(new AuctionScreen()); }
+            if (openPanel && mc.gui.screen() == null) { openPanel = false; mc.gui.setScreen(new AuctionScreen()); }
+        });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(
             ClientCommands.literal("auction")
