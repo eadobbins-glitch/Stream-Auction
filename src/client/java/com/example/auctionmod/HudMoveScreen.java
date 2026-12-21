@@ -1,15 +1,37 @@
 package com.example.auctionmod;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Drag the bid box wherever you want it. Press Esc to finish. */
+/** Move the bid box: drag it with the mouse, or use the arrow buttons. */
 public final class HudMoveScreen extends Screen {
     private boolean dragging, wasDown;
     private int grabX, grabY;
 
     public HudMoveScreen() { super(Component.literal("Move bid box")); }
+
+    @Override
+    protected void init() {
+        int cx = this.width / 2, by = this.height - 60;
+        addRenderableWidget(Button.builder(Component.literal("Up"), b -> nudge(0, -10))
+                .bounds(cx - 20, by - 24, 40, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Left"), b -> nudge(-10, 0))
+                .bounds(cx - 64, by, 40, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Down"), b -> nudge(0, 10))
+                .bounds(cx - 20, by, 40, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Right"), b -> nudge(10, 0))
+                .bounds(cx + 24, by, 40, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
+                .bounds(cx - 30, by + 26, 60, 20).build());
+    }
+
+    private void nudge(int dx, int dy) {
+        Auction.hudX = Math.max(0, Math.min(Auction.hudX + dx, this.width - AuctionHud.boxW));
+        Auction.hudY = Math.max(0, Math.min(Auction.hudY + dy, this.height - AuctionHud.boxH));
+        AuctionConfig.save();
+    }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
@@ -40,8 +62,8 @@ public final class HudMoveScreen extends Screen {
         g.fill(x - 1, y, x, y + h, c);
         g.fill(x + w, y, x + w + 1, y + h, c);
 
-        String hint = "Drag the box where you want it. Press Esc when done.";
-        g.text(this.font, hint, (this.width - this.font.width(hint)) / 2, this.height - 24, 0xFFFFFFFF, true);
+        String hint = "Drag the box, or use the arrow buttons. Click Done when finished.";
+        g.text(this.font, hint, (this.width - this.font.width(hint)) / 2, 8, 0xFFFFFFFF, true);
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
