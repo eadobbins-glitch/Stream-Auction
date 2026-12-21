@@ -21,6 +21,10 @@ public class AuctionModClient implements ClientModInitializer {
     private static boolean openPanel, openMove;
     private static KeyMapping panelKey;
 
+    private static void badAmount(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource src) {
+        src.sendFeedback(Component.literal("Couldn't read that amount. Try 500k or 1m."));
+    }
+
     @Override
     public void onInitializeClient() {
         AuctionConfig.load();
@@ -50,15 +54,24 @@ public class AuctionModClient implements ClientModInitializer {
                 .then(ClientCommands.literal("move").executes(c -> { openMove = true; return 1; }))
                 .then(ClientCommands.literal("start")
                     .then(ClientCommands.argument("seconds", IntegerArgumentType.integer(1))
-                    .then(ClientCommands.argument("min", DoubleArgumentType.doubleArg(0))
+                    .then(ClientCommands.argument("min", StringArgumentType.word())
                         .executes(c -> {
-                            Auction.startFromPlayer("", IntegerArgumentType.getInteger(c, "seconds"),
-                                    DoubleArgumentType.getDouble(c, "min"));
+                            Double min = Auction.parseMoney(StringArgumentType.getString(c, "min"));
+                            if (min == null) { badAmount(c.getSource()); return 0; }
+                            Auction.startFromPlayer("", IntegerArgumentType.getInteger(c, "seconds"), min, 0);
                             return 1; })
                     .then(ClientCommands.argument("item", StringArgumentType.greedyString()).executes(c -> {
+                        Double min = Auction.parseMoney(StringArgumentType.getString(c, "min"));
+                        if (min == null) { badAmount(c.getSource()); return 0; }
                         Auction.startFromPlayer(StringArgumentType.getString(c, "item"),
-                                IntegerArgumentType.getInteger(c, "seconds"), DoubleArgumentType.getDouble(c, "min"));
+                                IntegerArgumentType.getInteger(c, "seconds"), min, 0);
                         return 1; })))))
+                .then(ClientCommands.literal("worth")
+                    .then(ClientCommands.argument("amount", StringArgumentType.word()).executes(c -> {
+                        Double w = Auction.parseMoney(StringArgumentType.getString(c, "amount"));
+                        if (w == null) { badAmount(c.getSource()); return 0; }
+                        Auction.worth = w;
+                        return 1; })))
                 .then(ClientCommands.literal("addtime")
                     .then(ClientCommands.argument("seconds", IntegerArgumentType.integer()).executes(c -> {
                         Auction.addTime(IntegerArgumentType.getInteger(c, "seconds"));

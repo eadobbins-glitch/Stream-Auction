@@ -25,17 +25,22 @@ public final class AuctionHud {
                 ? List.of(Map.entry("Player1", 50000.0), Map.entry("Player2", 25000.0))
                 : Auction.leaderboard();
         double min = sample ? 1000 : Auction.minBid;
+        double worth = sample ? 2_500_000 : Auction.worth;
         boolean live = sample || Auction.active;
 
         int rows = Math.min(top.size(), 5);
         boolean hasLast = !sample && !Auction.lastPayer.isEmpty();
-        int lines = 4 + Math.max(rows, 1) + (hasLast ? 1 : 0);
+        boolean hasWorth = worth > 0;
+        int lines = 4 + (hasWorth ? 1 : 0) + Math.max(rows, 1) + (hasLast ? 1 : 0);
         int w = 160, h = 8 + lines * 11;
         boxW = w; boxH = h;
 
         g.fill(x, y, x + w, y + h, 0xAA000000);
         int ly = y + 4;
         g.text(font, "AUCTION: " + item, x + 4, ly, 0xFFFFD84A, true); ly += 11;
+        if (hasWorth) {
+            g.text(font, "Worth: " + Auction.money(worth), x + 4, ly, 0xFF55FFFF, true); ly += 11;
+        }
         String time = sample ? "2:00" : (Auction.active ? Auction.clock(Auction.secondsLeft()) : "ENDED");
         int timeColor = live && !sample && Auction.secondsLeft() <= 10 ? 0xFFFF5555 : 0xFFFFFFFF;
         g.text(font, "Time: " + time, x + 4, ly, timeColor, true); ly += 11;

@@ -22,6 +22,7 @@ public final class Auction {
     public static String item = "";
     public static long endMillis;
     public static double minBid;
+    public static double worth;   // what the item is worth (you type it); 0 = hidden
     public static final Map<String, Double> totals = new HashMap<>();
     public static String lastPayer = "";
     public static double lastAmount;
@@ -38,13 +39,14 @@ public final class Auction {
     }
 
     /** Starts an auction and puts a stool in front of you holding the item in your hand. */
-    public static void startFromPlayer(String nameOrBlank, int seconds, double min) {
+    public static void startFromPlayer(String nameOrBlank, int seconds, double min, double worthAmount) {
         Minecraft mc = Minecraft.getInstance();
         ItemStack hand = mc.player != null ? mc.player.getMainHandItem() : ItemStack.EMPTY;
         String name = (nameOrBlank == null || nameOrBlank.isBlank())
                 ? (hand.isEmpty() ? "Item" : hand.getHoverName().getString())
                 : nameOrBlank;
         start(name, seconds, min);
+        worth = worthAmount;
         Stool.place(mc, hand);
     }
 
@@ -70,7 +72,7 @@ public final class Auction {
         for (Pattern p : PAYMENT) {
             Matcher m = p.matcher(text);
             if (!m.find()) continue;
-            Double amount = parseAmount(m.group("amount"));
+            Double amount = parseMoney(m.group("amount"));
             if (amount == null) return;
             String player = m.group("player");
             totals.merge(player, amount, Double::sum);
@@ -80,8 +82,11 @@ public final class Auction {
         }
     }
 
-    private static Double parseAmount(String raw) {
-        String s = raw.toLowerCase().replace(",", "");
+    /** Reads amounts like 500, 1.5k, 500k, 1m, 2b, $1,000. Returns null if it can't. */
+    public static Double parseMoney(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim().toLowerCase().replace(",", "").replace("$", "");
+        if (s.isEmpty()) return null;
         double mult = 1;
         if (s.endsWith("k")) { mult = 1e3; s = s.substring(0, s.length() - 1); }
         else if (s.endsWith("m")) { mult = 1e6; s = s.substring(0, s.length() - 1); }
